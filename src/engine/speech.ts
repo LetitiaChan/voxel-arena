@@ -3,10 +3,13 @@
 // 1. 本地 Vite /api/tts（微软免费 Edge-TTS 神经语音：Claude=云健男声 / DeepSeek=云扬男声 / GPT=晓晓女声 / Gemini=晓伊女声；断网自动回退 Windows SAPI 康康男声）
 // 2. 纯静态托管无后端时自动降级浏览器 Web Speech API
 
+import { AgentVoiceConfig } from './types'
+
 export interface SpeechLine {
   agentId: string
   agentName: string
   text: string
+  voice?: AgentVoiceConfig
 }
 
 interface FallbackProfile {
@@ -61,7 +64,10 @@ export function stopSpeaking(): void {
 
 async function fetchNeuralAudioUrl(line: SpeechLine, signal?: AbortSignal): Promise<string | null> {
   if (localApiHealthy === false) return null
-  const key = `${line.agentId}|${line.text}`
+  const voiceSig = line.voice
+    ? `${line.voice.edgeVoice}|${line.voice.rate ?? ''}|${line.voice.gender}`
+    : line.agentId
+  const key = `${voiceSig}|${line.text}`
   const cached = blobUrlCache.get(key)
   if (cached) return cached
 
@@ -70,7 +76,17 @@ async function fetchNeuralAudioUrl(line: SpeechLine, signal?: AbortSignal): Prom
       method: 'POST',
       signal,
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ agentId: line.agentId, text: line.text }),
+      body: JSON.stringify({
+        agentId: line.agentId,
+        text: line.text,
+        voice: line.voice
+          ? {
+              edgeVoice: line.voice.edgeVoice,
+              rate: line.voice.rate,
+              gender: line.voice.gender,
+            }
+          : undefined,
+      }),
     })
     if (!res.ok) {
       if (res.status === 404) localApiHealthy = false
@@ -149,8 +165,23 @@ async function playWithNeuralApi(
 }
 
 // ── 浏览器原生 Web Speech 兜底（仅在无本地服务时启用）
-function pickBrowserVoice(agentId: string, allowCustomVoice: boolean) {
-  const profile = FALLBACK_PROFILES[agentId] ?? { pitch: 1, rate: 1, preferMale: false }
+function parseRateMultiplier(rate?: string): number {
+  if (!rate) return 1
+  const m = rate.match(/^([+-]?\d+)%$/)
+  if (!m) return 1
+  return Math.max(0.65, Math.min(1.6, 1 + Number(m[1]) / 100))
+}
+
+function pickBrowserVoice(line: SpeechLine, allowCustomVoice: boolean) {
+  const fallback = FALLBACK_PROFILES[line.agentId] ?? { pitch: 1, rate: 1, preferMale: false }
+  const profile: FallbackProfile = line.voice
+    ? {
+        pitch: line.voice.pitch ?? fallback.pitch,
+        rate: parseRateMultiplier(line.voice.rate),
+        preferMale: line.voice.gender === 'male',
+      }
+    : fallback
+
   if (!allowCustomVoice || typeof window === 'undefined' || !('speechSynthesis' in window)) {
     return { voice: null, pitch: profile.pitch, rate: profile.rate }
   }
@@ -183,7 +214,7 @@ function playWithBrowserSpeech(
     return
   }
 
-  const { voice, pitch, rate } = pickBrowserVoice(line.agentId, allowCustomVoice)
+  const { voice, pitch, rate } = pickBrowserVoice(line, allowCustomVoice)
   const utter = new SpeechSynthesisUtterance(line.text)
   utter.lang = voice?.lang || 'zh-CN'
   if (voice) utter.voice = voice

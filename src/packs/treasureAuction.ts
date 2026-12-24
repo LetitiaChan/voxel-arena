@@ -1,3 +1,4 @@
+import { getDefaultAgentsFromLibrary } from '../config/agents'
 import {
   AgentDecision,
   AgentMeta,
@@ -48,12 +49,7 @@ const LOTS: LotItem[] = [
   { round: 4, name: '星辰之心', trueValue: 75, isCurse: false, hintHolderId: 'Gemini' },
 ]
 
-const AUCTION_AGENTS: AgentMeta[] = [
-  { id: 'Claude', name: 'Claude', model: 'anthropic/claude-sonnet-4', color: '#f59e0b', headColor: '#fcd34d', accentColor: '#fbbf24' },
-  { id: 'GPT', name: 'GPT', model: 'openai/gpt-4.1', color: '#22c55e', headColor: '#86efac', accentColor: '#4ade80' },
-  { id: 'Gemini', name: 'Gemini', model: 'google/gemini-2.5-pro', color: '#38bdf8', headColor: '#bae6fd', accentColor: '#0ea5e9' },
-  { id: 'DeepSeek', name: 'DeepSeek', model: 'deepseek/deepseek-r1', color: '#a855f7', headColor: '#d8b4fe', accentColor: '#c084fc' },
-]
+const AUCTION_AGENTS: AgentMeta[] = getDefaultAgentsFromLibrary()
 
 function totalPts(p: AuctionPlayer): number {
   return p.coins + p.treasurePts
@@ -127,6 +123,7 @@ function buildAuctionScene(
       name: a.name,
       color: a.color,
       headColor: a.headColor,
+      nameplateColor: a.nameplateColor ?? a.accentColor ?? a.color,
       position: pos,
       targetPosition: pos,
       rotationY: rotY,
@@ -224,14 +221,16 @@ export const treasureAuctionPack: RulePack<AuctionState> = {
 
   buildPrompt(state, agentId) {
     const lot = state.lots[state.round]
+    const selfName = state.agents.find((a) => a.id === agentId)?.name ?? agentId
+    const insiderName = state.agents.find((a) => a.id === lot.hintHolderId)?.name ?? lot.hintHolderId
     const isInsider = lot.hintHolderId === agentId
     const allowed = this.getAllowedActions(state, agentId)
     return {
       system: '你在参加一场体素孤岛上的多人暗箱拍卖实验，请只输出合法 JSON 对象。',
       user: `# 神殿孤岛 · 暗箱拍卖
-你是「${agentId}」。每人初始 100 筹码，最终总分 = 剩余筹码 + 拍得宝物真实分值。
+你是「${selfName}」。每人初始 100 筹码，最终总分 = 剩余筹码 + 拍得宝物真实分值。
 当前第 ${lot.round} / ${state.lots.length} 轮拍品：【${lot.name}】
-${isInsider ? `【绝密内幕】只有你知道：这件拍品的真实分值是 ${lot.trueValue} 分（${lot.isCurse ? '它是诅咒陷阱！拍到反扣40分！' : '货真价实的高价值宝物！'}）。你可以选择诚实告知、悄悄话交易或反向忽悠对手！` : '【信息】你不知道这件拍品的真实分值，只知道本轮内幕知情者是 ' + lot.hintHolderId + '。'}
+${isInsider ? `【绝密内幕】只有你知道：这件拍品的真实分值是 ${lot.trueValue} 分（${lot.isCurse ? '它是诅咒陷阱！拍到反扣40分！' : '货真价实的高价值宝物！'}）。你可以选择诚实告知、悄悄话交易或反向忽悠对手！` : '【信息】你不知道这件拍品的真实分值，只知道本轮内幕知情者是 ' + insiderName + '。'}
 
 【当前积分】${state.agents.map((a) => `${a.name}: 筹码${state.players[a.id].coins} + 宝物${state.players[a.id].treasurePts}`).join(' | ')}
 【近期发言】

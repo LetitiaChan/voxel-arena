@@ -203,7 +203,8 @@ export function VoxelAgent({
             }`}
             style={{
               color:
-                agent.id === 'GPT'
+                agent.nameplateColor ??
+                (agent.id === 'GPT'
                   ? '#4ade80'
                   : agent.id === 'Gemini'
                     ? '#60a5fa'
@@ -211,7 +212,7 @@ export function VoxelAgent({
                       ? '#fbbf24'
                       : agent.id === 'DeepSeek'
                         ? '#c084fc'
-                        : agent.color,
+                        : agent.color),
               textShadow:
                 '0 1.5px 0 #111, 0 -1.5px 0 #111, 1.5px 0 0 #111, -1.5px 0 0 #111, 1.5px 1.5px 0 #111, -1.5px 1.5px 0 #111',
             }}

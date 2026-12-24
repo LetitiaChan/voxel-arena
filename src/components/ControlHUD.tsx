@@ -17,12 +17,15 @@ import {
   SkipForward,
   Sparkles,
   Upload,
+  Users,
   Volume2,
   VolumeX,
   X,
 } from 'lucide-react'
+import { RosterSeatMap } from '../config/agents'
 import { LLMRuntimeConfig } from '../engine/llm'
-import { CameraPreset, ReplayFrame, ReplaySession, RulePack } from '../engine/types'
+import { AgentProfile, CameraPreset, ReplayFrame, ReplaySession, RulePack } from '../engine/types'
+import { AgentLibraryModal } from './AgentLibraryModal'
 import { getAgentBadgeColor, ModelAvatar } from './ModelAvatar'
 
 interface ControlHUDProps {
@@ -57,6 +60,11 @@ interface ControlHUDProps {
   onRunSimulation: () => void
   llmConfig: LLMRuntimeConfig
   onChangeLlmConfig: (cfg: LLMRuntimeConfig) => void
+  agentLibrary: AgentProfile[]
+  onChangeAgentLibrary: (next: AgentProfile[]) => void
+  rosterSeatMap: RosterSeatMap
+  onChangeRosterSeatMap: (next: RosterSeatMap) => void
+  onResetAgentLibrary: () => void
   onImportSession: (session: ReplaySession) => void
   onResampleAgent: (agentId: string) => void
   resampleResult: {
@@ -102,6 +110,11 @@ export function ControlHUD({
   onRunSimulation,
   llmConfig,
   onChangeLlmConfig,
+  agentLibrary,
+  onChangeAgentLibrary,
+  rosterSeatMap,
+  onChangeRosterSeatMap,
+  onResetAgentLibrary,
   onImportSession,
   onResampleAgent,
   resampleResult,
@@ -111,6 +124,7 @@ export function ControlHUD({
   const [rightOpen, setRightOpen] = useState(false)
   const [rightTab, setRightTab] = useState<'minds' | 'events' | 'prompt'>('minds')
   const [showSettings, setShowSettings] = useState(false)
+  const [showAgentLibrary, setShowAgentLibrary] = useState(false)
   const [dialogMode, setDialogMode] = useState<'say' | 'whisper'>('say')
   const [typedLen, setTypedLen] = useState(9999)
 
@@ -285,6 +299,21 @@ export function ControlHUD({
                 </select>
               </div>
 
+              {/* 角色库一键换角入口 */}
+              <button
+                onClick={() => {
+                  setStageMenuOpen(false)
+                  setShowAgentLibrary(true)
+                }}
+                className="mt-3 flex w-full cursor-pointer items-center justify-between rounded-xl border-2 border-[#141414] bg-[#fef9c3] px-3 py-1.5 text-xs font-black text-[#141414] shadow-[0_2px_0_#141414] transition hover:bg-[#d4f74a]"
+              >
+                <span className="flex items-center gap-1.5">
+                  <Users className="h-3.5 w-3.5" />
+                  Agent 角色库 / 一键换角
+                </span>
+                <span className="font-mono text-[10px] text-neutral-600">{agentLibrary.length} 角色</span>
+              </button>
+
               {/* 模拟 & 导入导出 & 模型设置 */}
               <div className="mt-3 flex items-center gap-1.5">
                 <button
@@ -444,6 +473,21 @@ export function ControlHUD({
             )}
           </div>
 
+          {/* Agent 角色库与一键换角图标按钮 */}
+          <button
+            onClick={() => {
+              setShowAgentLibrary(true)
+              setStageMenuOpen(false)
+              setCameraMenuOpen(false)
+            }}
+            title="Agent 角色库配置与一键换角（名字、头像、声音）"
+            className={`comic-card flex h-[38px] w-[38px] cursor-pointer items-center justify-center rounded-xl transition active:translate-y-0.5 sm:h-[41px] sm:w-[41px] ${
+              showAgentLibrary ? 'bg-[#d4f74a] text-[#141414]' : 'bg-[#fffef9] text-[#141414] hover:bg-neutral-100'
+            }`}
+          >
+            <Users className="h-4 w-4 stroke-[2.5]" />
+          </button>
+
           {/* 导演面板展开/收起图标按钮 */}
           <button
             onClick={() => setRightOpen((v) => !v)}
@@ -479,7 +523,7 @@ export function ControlHUD({
                   >
                     <span
                       className="h-2 w-2 rounded-full"
-                      style={{ backgroundColor: getAgentBadgeColor(a.id, a.color) }}
+                      style={{ backgroundColor: getAgentBadgeColor(a.id, a.color, a.badgeColor) }}
                     />
                     <span>{a.name}</span>
                     <span className="font-mono text-[#d4f74a]">{frame.scores[a.id] ?? 0}</span>
@@ -551,7 +595,7 @@ export function ControlHUD({
                             <div className="flex items-center gap-1.5">
                               <span
                                 className="rounded-md border border-[#141414] px-1.5 py-0.5 text-[11px] font-black text-[#141414]"
-                                style={{ backgroundColor: getAgentBadgeColor(a.id, a.color) }}
+                                style={{ backgroundColor: getAgentBadgeColor(a.id, a.color, a.badgeColor) }}
                               >
                                 {a.name}
                               </span>
@@ -734,7 +778,8 @@ export function ControlHUD({
             {/* 左侧白底黑框模型专属 Logo 头像盒 */}
             <div className="flex h-13 w-13 shrink-0 items-center justify-center rounded-2xl border-[2.5px] border-[#141414] bg-white shadow-[0_3px_0_#141414] sm:h-16 sm:w-16">
               <ModelAvatar
-                agentId={activeAgent?.id ?? 'SYS'}
+                agentId={activeAgent?.name ?? 'SYS'}
+                avatar={activeAgent?.avatar}
                 color={activeAgent?.color ?? '#d4f74a'}
                 className="h-9 w-9 sm:h-11 sm:w-11"
               />
@@ -749,7 +794,7 @@ export function ControlHUD({
                     className="inline-flex items-center rounded-lg border-2 border-[#141414] px-2.5 py-0.5 text-sm font-black leading-tight text-[#141414] sm:text-[17px]"
                     style={{
                       backgroundColor: activeAgent
-                        ? getAgentBadgeColor(activeAgent.id, activeAgent.color)
+                        ? getAgentBadgeColor(activeAgent.id, activeAgent.color, activeAgent.badgeColor)
                         : '#d4f74a',
                     }}
                   >
@@ -801,7 +846,7 @@ export function ControlHUD({
                             }`}
                             style={
                               isCur
-                                ? { backgroundColor: getAgentBadgeColor(a.id, a.color) }
+                                ? { backgroundColor: getAgentBadgeColor(a.id, a.color, a.badgeColor) }
                                 : undefined
                             }
                           >
@@ -957,7 +1002,7 @@ export function ControlHUD({
                     />
                   </div>
                   <div className="grid grid-cols-2 gap-2">
-                    {activePack.defaultAgents.map((a) => (
+                    {activeSession.agents.map((a) => (
                       <div key={a.id}>
                         <label className="mb-1 block font-bold text-neutral-600">{a.name} 模型 ID</label>
                         <input
@@ -988,6 +1033,17 @@ export function ControlHUD({
           </div>
         </div>
       )}
+      {/* ═══════════════════ Agent 角色库与一键换角弹窗 ═══════════════════ */}
+      <AgentLibraryModal
+        open={showAgentLibrary}
+        onClose={() => setShowAgentLibrary(false)}
+        slots={activePack.defaultAgents}
+        library={agentLibrary}
+        onChangeLibrary={onChangeAgentLibrary}
+        rosterSeatMap={rosterSeatMap}
+        onChangeRosterSeatMap={onChangeRosterSeatMap}
+        onResetDefaults={onResetAgentLibrary}
+      />
     </>
   )
 }

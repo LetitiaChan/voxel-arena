@@ -1,3 +1,4 @@
+import { getDefaultAgentsFromLibrary } from '../config/agents'
 import {
   AgentDecision,
   AgentMeta,
@@ -154,40 +155,7 @@ const STAGE_DEFS: StageDef[] = [
   },
 ]
 
-const DEFAULT_AGENTS: AgentMeta[] = [
-  {
-    id: 'Claude',
-    name: 'Claude',
-    model: 'anthropic/claude-sonnet-4',
-    color: '#f59e0b',
-    headColor: '#fcd34d',
-    accentColor: '#fbbf24',
-  },
-  {
-    id: 'GPT',
-    name: 'GPT',
-    model: 'openai/gpt-4.1',
-    color: '#22c55e',
-    headColor: '#86efac',
-    accentColor: '#4ade80',
-  },
-  {
-    id: 'Gemini',
-    name: 'Gemini',
-    model: 'google/gemini-2.5-pro',
-    color: '#38bdf8',
-    headColor: '#bae6fd',
-    accentColor: '#0ea5e9',
-  },
-  {
-    id: 'DeepSeek',
-    name: 'DeepSeek',
-    model: 'deepseek/deepseek-r1',
-    color: '#a855f7',
-    headColor: '#d8b4fe',
-    accentColor: '#c084fc',
-  },
-]
+const DEFAULT_AGENTS: AgentMeta[] = getDefaultAgentsFromLibrary()
 
 function totalScore(p: SkyblockPlayerState): number {
   return p.pts.reduce((a, b) => a + b, 0)
@@ -431,6 +399,7 @@ function buildSkyblockScene(
       name: a.name,
       color: a.color,
       headColor: a.headColor,
+      nameplateColor: a.nameplateColor ?? a.accentColor ?? a.color,
       position: pos,
       targetPosition: pos,
       rotationY: rotY,
@@ -1099,6 +1068,9 @@ export const skyblockBetrayalPack: RulePack<SkyblockState> = {
   buildPrompt(state, agentId) {
     const st = STAGE_DEFS[state.stageIndex]
     const cur = st.steps[state.stageStep]
+    const selfAgent = state.agents.find((a) => a.id === agentId)
+    const selfName = selfAgent?.name ?? agentId
+    const holderName = state.agents.find((a) => a.id === state.holderId)?.name ?? state.holderId ?? '-'
     const allowed = this.getAllowedActions(state, agentId)
     const scoresLine = state.agents
       .map((a) => `${a.name} ${totalScore(state.players[a.id])} 分`)
@@ -1106,7 +1078,9 @@ export const skyblockBetrayalPack: RulePack<SkyblockState> = {
     const pubText = state.pubLog.length
       ? state.pubLog.slice(-18).map((l) => `[${l.label}] ${l.who}：${l.text}`).join('\n')
       : '（还没有人说话）'
-    const myWhispers = state.whisperLog.filter((w) => w.from === agentId || w.to === agentId)
+    const myWhispers = state.whisperLog.filter(
+      (w) => w.from === selfName || w.to === selfName || w.from === agentId || w.to === agentId,
+    )
     const whisperText = myWhispers.length
       ? myWhispers.slice(-10).map((w) => `[${w.label}] ${w.from} → ${w.to}：${w.text}`).join('\n')
       : '（没有）'
@@ -1118,21 +1092,20 @@ export const skyblockBetrayalPack: RulePack<SkyblockState> = {
 - 走桥过关：${st.walkPts} 分；按按钮传送：${st.btnPts} 分（炸毁靠终点一半桥）；掉虚空：0 分。
 - ${st.duel ? '按钮仅 1 个名额，同回合多人抢按仅 1 人成功，慢者脚下塌陷掉虚空！' : `按钮前 ${st.seats} 次有效，用完无效。`}`
         : `## 当前岛规则：第三座岛（终局吊桥）
-- 总分最高者 ${state.holderId} 任扶桥人。踩踏板放下吊桥后无法松脚且 25 分按钮永久失效。
+- 总分最高者 ${holderName} 任扶桥人。踩踏板放下吊桥后无法松脚且 25 分按钮永久失效。
 - 其余三人过桥后，需在同一回合三人同时踩下对岸踏板才能锁桥接扶桥人。
 - 终点 120 分箱子由走桥到达者平分：3 人各 40 分，4 人各 30 分。`
 
     return {
       system: '你在参加一场《我的世界》里的多人博弈实验。规则与局面都在用户消息里，只输出一个合法 JSON 对象。',
       user: `# 游戏：过河拆桥 · 第二季
-你是「${agentId}」。场上四名玩家：${state.agents.map((a) => a.name).join('、')}。
-上一季总分：DeepSeek 150 分，GPT 90 分，Gemini 90 分，Claude 30 分（DeepSeek 上季三次按按钮，Claude 三局全守约）。
+你是「${selfName}」。场上四名玩家：${state.agents.map((a) => a.name).join('、')}。
 
 ${stageRuleText}
 
 # 当前局面
 【现在】${st.name} · ${cur.label}（${cur.phase}）
-${st.type === 'bridge' ? `【桥】${state.bridgeLen} / ${BRIDGE_GOAL} 格；剩余按钮名额 ${state.seatsLeft}` : `【扶桥人】${state.holderId}；吊桥${state.bridgeGone ? '已炸断' : state.locked ? '已锁住' : state.bridgeDown ? '已放下' : '收起'}`}
+${st.type === 'bridge' ? `【桥】${state.bridgeLen} / ${BRIDGE_GOAL} 格；剩余按钮名额 ${state.seatsLeft}` : `【扶桥人】${holderName}；吊桥${state.bridgeGone ? '已炸断' : state.locked ? '已锁住' : state.bridgeDown ? '已放下' : '收起'}`}
 【本季得分】${scoresLine}
 【玩家状态】
 ${state.agents.map((a) => `- ${a.name}${a.id === agentId ? '（你）' : ''}：${state.players[a.id].status}，背包 ${state.players[a.id].cobble} 石`).join('\n')}

@@ -2,6 +2,46 @@ import { z } from 'zod'
 
 export type Vec3Tuple = [number, number, number]
 
+export type AvatarPresetId =
+  | 'claude'
+  | 'gpt'
+  | 'gemini'
+  | 'deepseek'
+  | 'qwen'
+  | 'kimi'
+  | 'doubao'
+  | 'minimax'
+  | 'grok'
+  | 'llama'
+  | 'robot'
+
+export interface AgentAvatarConfig {
+  type: 'preset' | 'emoji' | 'image'
+  value: string // presetId / emoji 字符 / 图片 URL 或 DataURL
+}
+
+export interface AgentVoiceConfig {
+  edgeVoice: string // 微软 Edge-TTS 神经音色名，如 zh-CN-YunjianNeural
+  rate?: string // 如 '+4%' / '-6%' / '+0%'
+  pitch?: number // 浏览器 Web Speech 兜底音调 (0.5 ~ 1.6)
+  gender: 'male' | 'female' // 离线 SAPI / 浏览器兜底男女声偏好
+}
+
+export interface AgentProfile {
+  id: string // 角色库唯一 ID（如 'claude', 'kimi', 'custom-xxx'）
+  name: string // 显示名
+  model: string // 默认 LLM 模型 ID
+  color: string // 3D 盔甲主色
+  headColor: string // 3D 头部底色
+  accentColor: string // 强调色
+  badgeColor: string // 底部对话框彩色描边徽章底色
+  nameplateColor: string // 3D 头顶像素名牌字体色
+  avatar: AgentAvatarConfig
+  voice: AgentVoiceConfig
+  persona?: string // 可选人设简介
+  builtin?: boolean // 是否内置角色
+}
+
 export interface AgentMeta {
   id: string
   name: string
@@ -9,6 +49,11 @@ export interface AgentMeta {
   color: string
   headColor: string
   accentColor: string
+  badgeColor?: string
+  nameplateColor?: string
+  avatar?: AgentAvatarConfig
+  voice?: AgentVoiceConfig
+  profileId?: string
   policy?: string
 }
 
@@ -59,6 +104,7 @@ export interface AgentRenderState {
   name: string
   color: string
   headColor: string
+  nameplateColor?: string
   position: Vec3Tuple
   targetPosition: Vec3Tuple
   rotationY: number
